@@ -238,13 +238,7 @@ This creates the SQLite metadata database at `$AIRFLOW_HOME/airflow.db` and crea
 ### Step 5 — Create an admin user
 
 ```bash
-airflow users create \
-  --username admin \
-  --firstname Admin \
-  --lastname User \
-  --role Admin \
-  --email admin@example.com \
-  --password admin
+airflow users create --username admin --firstname Admin --lastname User --role Admin --email admin@example.com --password admin
 ```
 
 ### Step 6 — Start the Scheduler and Web Server
