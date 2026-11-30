@@ -1,0 +1,15 @@
+
+target/
+dbt_packages/
+logs/
+.env
+
+# Airflow virtualenv
+airflow-env/
+
+# Airflow runtime files — not needed in git
+airflow-home/airflow.db
+airflow-home/logs/
+airflow-home/*.pid
+airflow-home/airflow.cfg
+airflow-home/webserver_config.py

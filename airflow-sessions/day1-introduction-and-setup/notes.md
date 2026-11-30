@@ -181,93 +181,242 @@ A **Worker** is a process that actually executes tasks. With `SequentialExecutor
 
 ## Concept 4 — Installation
 
-### Prerequisites
+> Jump to your OS: [Mac](#mac) · [Windows (WSL2)](#windows-wsl2)
 
-- Python 3.8–3.12
-- pip
-- A terminal (PowerShell on Windows, bash on Mac/Linux)
+---
 
-### Step 1 — Create a virtual environment
+### Mac
+
+Mac is POSIX-based so Airflow installs directly — no VM or container needed.
+
+**Step 1 — Install Python 3.10+**
 
 ```bash
-# Windows
-python -m venv airflow-env
-airflow-env\Scripts\activate
+# Check if Python is already installed
+python3 --version
 
-# Mac / Linux
-python -m venv airflow-env
+# If not, install via Homebrew
+brew install python@3.11
+```
+
+**Step 2 — Create project folder and virtual environment**
+
+```bash
+mkdir -p ~/airflow-project
+cd ~/airflow-project
+python3 -m venv airflow-env
 source airflow-env/bin/activate
+# Prompt changes to: (airflow-env) user@mac:~$
 ```
 
-### Step 2 — Set the Airflow home directory
-
-Airflow stores all its files (config, SQLite DB, logs, dags) in a directory pointed to by `AIRFLOW_HOME`. Set it before installing:
+**Step 3 — Set AIRFLOW_HOME**
 
 ```bash
-# Windows (PowerShell)
-$env:AIRFLOW_HOME = "C:\Users\<your-user>\airflow"
+export AIRFLOW_HOME=~/airflow-project/airflow-home
 
-# Mac / Linux
-export AIRFLOW_HOME=~/airflow
+# Make it permanent
+echo 'export AIRFLOW_HOME=~/airflow-project/airflow-home' >> ~/.zshrc
+source ~/.zshrc
 ```
 
-> **Tip:** Add this export to your `.bashrc` / `.zshrc` so it persists across terminal sessions.
-
-### Step 3 — Install Airflow
-
-Airflow uses constraint files to ensure all package versions are compatible. Always install with the constraint file for your Python version:
+**Step 4 — Install Airflow**
 
 ```bash
-# Replace 2.10.4 with the latest Airflow version if needed
-# Replace 3.11 with your Python version (check with: python --version)
+AIRFLOW_VERSION=2.10.4
+PYTHON_VERSION="$(python3 --version | cut -d ' ' -f 2 | cut -d '.' -f 1-2)"
 
-pip install "apache-airflow==2.10.4" \
-  --constraint "https://raw.githubusercontent.com/apache/airflow/constraints-2.10.4/constraints-3.11.txt"
+pip install "apache-airflow==${AIRFLOW_VERSION}" \
+  --constraint "https://raw.githubusercontent.com/apache/airflow/constraints-${AIRFLOW_VERSION}/constraints-${PYTHON_VERSION}.txt"
 ```
 
-This takes 3–5 minutes. Airflow has many dependencies.
+Takes 3–5 minutes.
 
-### Step 4 — Initialize the database
+**Step 5 — Initialize the database**
 
 ```bash
 airflow db migrate
 ```
 
-This creates the SQLite metadata database at `$AIRFLOW_HOME/airflow.db` and creates all the internal tables Airflow needs.
-
-### Step 5 — Create an admin user
+**Step 6 — Create admin user**
 
 ```bash
-airflow users create --username admin --firstname Admin --lastname User --role Admin --email admin@example.com --password admin
+airflow users create \
+  --username admin --firstname Admin --lastname User \
+  --role Admin --email admin@example.com --password admin
 ```
 
-### Step 6 — Start the Scheduler and Web Server
+**Step 7 — Start Airflow (two terminals)**
 
-You need **two terminals** (or run one in the background):
-
-**Terminal 1 — Scheduler:**
+Terminal 1:
 ```bash
+source ~/airflow-project/airflow-env/bin/activate
+export AIRFLOW_HOME=~/airflow-project/airflow-home
+mkdir -p $AIRFLOW_HOME/dags
 airflow scheduler
 ```
 
-**Terminal 2 — Web Server:**
+Terminal 2:
 ```bash
+source ~/airflow-project/airflow-env/bin/activate
+export AIRFLOW_HOME=~/airflow-project/airflow-home
 airflow webserver --port 8080
 ```
 
-Open the UI: `http://localhost:8080`
-Login: `admin` / `admin`
+Open `http://localhost:8080` → login `admin` / `admin`
 
-> **Windows note:** If you see errors about `fork`, use `airflow webserver -p 8080 --workers 1` to avoid multiprocessing issues.
+---
 
-### Verify the installation
+### Windows (WSL2)
+
+Airflow **does not run on native Windows** — it needs POSIX system calls (`fcntl`). The solution is WSL2: a real Linux kernel running inside Windows. Your Windows files remain accessible from inside WSL at `/mnt/c/`.
+
+#### Part A — Install WSL2 + Ubuntu
+
+**In PowerShell as Administrator:**
+
+```powershell
+# 1. Enable WSL (installs kernel, no distro yet)
+wsl --install
+```
+
+> On most machines this also installs Ubuntu automatically and asks you to set a username/password on reboot. If that works, skip to Part B.
+
+**If you get `Catastrophic failure / E_UNEXPECTED`** (common on corporate machines where Microsoft Store is restricted), install Ubuntu manually:
+
+```powershell
+# Download Ubuntu 22.04 directly — re-run if the connection drops, it will resume
+Invoke-WebRequest -Uri "https://aka.ms/wslubuntu2204" `
+  -OutFile "$env:USERPROFILE\Downloads\Ubuntu2204.appx" -UseBasicParsing
+
+# Verify download is complete (~1065 MB)
+Get-Item "$env:USERPROFILE\Downloads\Ubuntu2204.appx" | Select-Object Name, @{N='SizeMB';E={[math]::Round($_.Length/1MB,2)}}
+
+# Install
+Add-AppxPackage "$env:USERPROFILE\Downloads\Ubuntu2204.appx"
+```
+
+**Launch Ubuntu:**
+
+```powershell
+ubuntu2204
+```
+
+You will be logged in as root. Verify WSL is working:
+
+```powershell
+wsl --list --verbose
+# Expected: Ubuntu-22.04   Running   2
+```
+
+#### Part B — Set up Python inside WSL
 
 ```bash
-airflow version
-# Expected: 2.10.4
+# Update package lists
+apt update
 
-airflow dags list
-# Expected: a list of built-in example DAGs
+# Install Python — use --fix-missing because some security mirror packages
+# return 404 on fresh Ubuntu 22.04 installs (mirror sync lag)
+apt install -y python3 python3-pip python3-venv --fix-missing
+```
+
+**If `python3.10-venv` fails with 404**, work around it:
+
+```bash
+# Create venv without ensurepip
+python3 -m venv airflow-env --without-pip
+
+# Activate
+source airflow-env/bin/activate
+
+# Install pip manually — -k bypasses SSL inspection on corporate networks
+curl -k https://bootstrap.pypa.io/get-pip.py | python3
+```
+
+**If venv installs fine normally:**
+
+```bash
+cd /mnt/c/Users/hariom/Downloads/snowflake-dbt-airflow/airflow-project
+python3 -m venv airflow-env
+source airflow-env/bin/activate
+```
+
+#### Part C — Set AIRFLOW_HOME
+
+```bash
+export AIRFLOW_HOME=/mnt/c/Users/hariom/Downloads/snowflake-dbt-airflow/airflow-project/airflow-home
+
+# Make it permanent across WSL sessions
+echo 'export AIRFLOW_HOME=/mnt/c/Users/hariom/Downloads/snowflake-dbt-airflow/airflow-project/airflow-home' >> ~/.bashrc
+```
+
+#### Part D — Install Airflow
+
+```bash
+AIRFLOW_VERSION=2.10.4
+PYTHON_VERSION="$(python3 --version | cut -d ' ' -f 2 | cut -d '.' -f 1-2)"
+
+pip install "apache-airflow==${AIRFLOW_VERSION}" \
+  --constraint "https://raw.githubusercontent.com/apache/airflow/constraints-${AIRFLOW_VERSION}/constraints-${PYTHON_VERSION}.txt"
+```
+
+Takes 3–5 minutes.
+
+#### Part E — Initialize DB and create user
+
+```bash
+airflow db migrate
+
+airflow users create \
+  --username admin --firstname Admin --lastname User \
+  --role Admin --email admin@example.com --password admin
+```
+
+Credentials: `admin` / `admin`
+
+#### Part F — Start Airflow (two WSL terminals)
+
+Open WSL in PowerShell with `wsl`.
+
+**Terminal 1 — Scheduler:**
+```bash
+source /mnt/c/Users/hariom/Downloads/snowflake-dbt-airflow/airflow-project/airflow-env/bin/activate
+export AIRFLOW_HOME=/mnt/c/Users/hariom/Downloads/snowflake-dbt-airflow/airflow-project/airflow-home
+mkdir -p $AIRFLOW_HOME/dags
+airflow scheduler
+```
+
+**Terminal 2 — Webserver:**
+```bash
+source /mnt/c/Users/hariom/Downloads/snowflake-dbt-airflow/airflow-project/airflow-env/bin/activate
+export AIRFLOW_HOME=/mnt/c/Users/hariom/Downloads/snowflake-dbt-airflow/airflow-project/airflow-home
+airflow webserver --port 8080
+```
+
+Open in your **Windows browser**: `http://localhost:8080` → `admin` / `admin`
+
+> WSL2 automatically forwards ports — `localhost:8080` in Windows browser connects to Airflow running in Ubuntu. No extra config needed.
+
+#### Quick restart script (save once, use every time)
+
+```bash
+# Save as ~/start-airflow.sh inside WSL
+cat > ~/start-airflow.sh << 'EOF'
+#!/bin/bash
+source /mnt/c/Users/hariom/Downloads/snowflake-dbt-airflow/airflow-project/airflow-env/bin/activate
+export AIRFLOW_HOME=/mnt/c/Users/hariom/Downloads/snowflake-dbt-airflow/airflow-project/airflow-home
+airflow scheduler &
+airflow webserver --port 8080
+EOF
+
+chmod +x ~/start-airflow.sh
+~/start-airflow.sh
+```
+
+#### Verify
+
+```bash
+airflow version        # Expected: 2.10.4
+airflow dags list      # Expected: list of built-in example DAGs
 ```
 
 ---
@@ -508,39 +657,88 @@ airflow dags delete day1_hello_pipeline
 ## Final File Structure After Day 1
 
 ```
-$AIRFLOW_HOME/
-├── airflow.cfg          ← main config file (auto-generated by airflow db migrate)
-├── airflow.db           ← SQLite metadata database (dev only)
-├── logs/                ← task execution logs
-│   └── scheduler/
-└── dags/
-    └── day1_hello_pipeline.py   ← your first DAG
+# Windows project folder (edit DAG files here in VS Code)
+C:\Users\hariom\Downloads\snowflake-dbt-airflow\airflow-project\
+├── airflow-env\             ← Python virtualenv (created with --without-pip workaround)
+└── airflow-home\            ← AIRFLOW_HOME
+    ├── airflow.cfg          ← main config (auto-generated by airflow db migrate)
+    ├── airflow.db           ← SQLite metadata database (dev only)
+    ├── logs\                ← task execution logs
+    │   └── scheduler\
+    └── dags\
+        └── day1_hello_pipeline.py
+
+# Same paths from inside WSL (via /mnt/c/ mount)
+/mnt/c/Users/hariom/Downloads/snowflake-dbt-airflow/airflow-project/
+├── airflow-env/
+└── airflow-home/
+    ├── airflow.cfg
+    ├── airflow.db
+    ├── logs/
+    └── dags/
 ```
+
+> **Workflow tip:** Edit DAG files in VS Code on Windows — they live in `airflow-project\airflow-home\dags\`. WSL sees the same files instantly via `/mnt/c/`. The Scheduler picks up changes within ~30 seconds.
 
 ---
 
 ## End-to-End Run — Day 1
 
+> All commands below run inside the **WSL / Ubuntu terminal** (`wsl` in PowerShell, or search "Ubuntu 22.04" in Start menu).
+
 ```bash
-# 1. Activate your virtual environment
-source airflow-env/bin/activate   # Mac/Linux
-airflow-env\Scripts\activate      # Windows
+# 0. Open WSL
+wsl   # run this in any PowerShell window
+
+# 1. Activate venv and set AIRFLOW_HOME (required every new terminal session)
+source /mnt/c/Users/hariom/Downloads/snowflake-dbt-airflow/airflow-project/airflow-env/bin/activate
+export AIRFLOW_HOME=/mnt/c/Users/hariom/Downloads/snowflake-dbt-airflow/airflow-project/airflow-home
 
 # 2. Start Scheduler (Terminal 1)
+mkdir -p $AIRFLOW_HOME/dags
 airflow scheduler
 
-# 3. Start Web Server (Terminal 2)
+# 3. Open a second WSL terminal and start Webserver
+wsl   # in a new PowerShell tab
+source /mnt/c/Users/hariom/Downloads/snowflake-dbt-airflow/airflow-project/airflow-env/bin/activate
+export AIRFLOW_HOME=/mnt/c/Users/hariom/Downloads/snowflake-dbt-airflow/airflow-project/airflow-home
 airflow webserver --port 8080
 
-# 4. Test a single task from the CLI (Terminal 3)
+# 4. Open in Windows browser
+# http://localhost:8080   →  admin / admin
+
+# 5. Test a single task from CLI — does not record in DB (great for dev)
 airflow tasks test day1_hello_pipeline extract 2024-01-01
 
-# 5. Trigger the full DAG manually
+# 6. Trigger the full DAG manually
 airflow dags unpause day1_hello_pipeline
 airflow dags trigger day1_hello_pipeline
 
-# 6. Watch it run at http://localhost:8080
+# 7. Watch it run at http://localhost:8080
 #    Click day1_hello_pipeline → Grid → see green squares appear
+```
+
+### Quick restart script
+
+Save this as `~/start-airflow.sh` so you don't need to remember paths each time:
+
+```bash
+#!/bin/bash
+VENV=/mnt/c/Users/hariom/Downloads/snowflake-dbt-airflow/airflow-project/airflow-env
+export AIRFLOW_HOME=/mnt/c/Users/hariom/Downloads/snowflake-dbt-airflow/airflow-project/airflow-home
+
+source $VENV/bin/activate
+
+echo "Starting Airflow Scheduler in background..."
+airflow scheduler &
+
+echo "Starting Airflow Webserver on port 8080..."
+airflow webserver --port 8080
+```
+
+```bash
+chmod +x ~/start-airflow.sh
+~/start-airflow.sh
 ```
 
 ---
