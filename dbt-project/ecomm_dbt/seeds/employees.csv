@@ -1,0 +1,13 @@
+employee_id,employee_name,department,salary,manager_id,status
+1,Alice Johnson,Engineering,95000,NULL,active
+2,Bob Smith,Engineering,88000,1,active
+3,Carol White,Marketing,72000,NULL,active
+4,Dave Brown,Engineering,91000,1,active
+5,Eve Davis,Marketing,68000,3,active
+6,Frank Miller,Sales,65000,NULL,active
+7,Grace Wilson,Sales,61000,6,active
+8,Henry Moore,Engineering,78000,1,active
+9,Ivy Taylor,HR,70000,NULL,active
+10,Jack Anderson,HR,64000,9,active
+11,Karen Thomas,Sales,59000,6,active
+12,Leo Jackson,Marketing,55000,3,active

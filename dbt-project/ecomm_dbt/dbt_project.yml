@@ -39,3 +39,6 @@ models:
     marts:
       +materialized: table
       +schema: MARTS
+seeds:
+  ecomm_dbt:
+    +schema: RAW_DATA

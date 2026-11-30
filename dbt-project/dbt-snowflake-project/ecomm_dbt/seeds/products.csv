@@ -1,0 +1,14 @@
+product_id,product_name,category,unit_price,stock_quantity,is_active
+1,Laptop Pro 15,Electronics,1199.99,50,true
+2,Wireless Mouse,Electronics,29.99,200,true
+3,Standing Desk,Furniture,599.99,30,true
+4,USB-C Hub,Electronics,49.99,150,true
+5,Office Chair,Furniture,399.99,25,true
+6,Webcam HD,Electronics,89.99,80,true
+7,Notebook Set,Stationery,12.99,500,true
+8,Mechanical Keyboard,Electronics,129.99,60,true
+9,Monitor 27inch,Electronics,449.99,40,true
+10,Desk Lamp,Furniture,39.99,120,true
+11,Discontinued Widget,Gadgets,9.99,0,true
+12,Legacy Adapter,Electronics,4.99,5,false
+13,Broken Product,Gadgets,-5.00,10,true
